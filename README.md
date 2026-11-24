@@ -50,6 +50,8 @@ uaadb_connection: "<connection string for UAADB>"  (optional, used to cleanup th
 results_folder: "../../test-results" (the default value)
 test_resource_prefix: "perf" (the default value)
 ```
+For MySQL, include `multiStatements=true` in `ccdb_connection` to allow the seed scripts to execute multiple SQL statements.
+
 The `test_resource_prefix` string must match the prefix of the test resources names. Note that some performance tests delete lists of resources. Using a `test_resource_prefix` ensures that only test resources are deleted.
 
 Then run:
