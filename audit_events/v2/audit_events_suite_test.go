@@ -48,6 +48,12 @@ var _ = BeforeSuite(func() {
 	helpers.ExecuteStoredProcedure(ccdb, ctx, createEventsStatement, testConfig)
 
 	helpers.AnalyzeDB(ccdb, ctx, testConfig)
+
+	// VACUUM FULL in AnalyzeDB leaves the visibility map empty, so index-only scans would depend on
+	// autovacuum timing; a plain VACUUM fills it deterministically before measuring
+	if testConfig.DatabaseType == helpers.PsqlDb {
+		helpers.ExecuteStatement(ccdb, ctx, "VACUUM (ANALYZE) events;")
+	}
 })
 
 var _ = AfterSuite(func() {
