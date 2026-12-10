@@ -861,21 +861,26 @@ $$ LANGUAGE plpgsql;
 -- ============================================================= --
 
 -- FUNC DEF:
--- Adds events of one type with created_at spread over the last num_days.
--- Org and space guids stay empty, so only admins see these events.
-CREATE OR REPLACE FUNCTION create_events_spread_over_time(
-    event_type TEXT,
+-- Inserts num_events events in chronological order (ids grow with created_at), spread evenly over
+-- the num_days before end_ts. Every target_every-th event has target_type, the others cycle through
+-- other types. Org and space guids stay empty, so only admins see these events.
+CREATE OR REPLACE FUNCTION create_events_chronological(
+    target_type TEXT,
+    target_every INTEGER,
     num_events INTEGER,
-    num_days INTEGER
+    num_days INTEGER,
+    end_ts TIMESTAMP
 ) RETURNS void AS
 $$
 BEGIN
     INSERT INTO events (guid, created_at, updated_at, "timestamp", "type", actor, actor_type, actee, actee_type, organization_guid, space_guid)
-    SELECT e.guid, e.ts, e.ts, e.ts, event_type,
-           '{{.Prefix}}-events-actor-' || e.guid, '{{.Prefix}}-events-actor-type-' || e.guid,
-           '{{.Prefix}}-events-actee-' || e.guid, '{{.Prefix}}-events-actee-type-' || e.guid, '', ''
-    FROM (SELECT gen_random_uuid()::text AS guid,
-                 current_timestamp - random() * make_interval(days => num_days) AS ts
-          FROM generate_series(1, num_events)) e;
+    SELECT '{{.Prefix}}-events-' || s.g, s.ts, s.ts, s.ts,
+           CASE WHEN s.g % target_every = 0 THEN target_type
+                ELSE (ARRAY['audit.app.start', 'audit.app.stop', 'audit.app.restage', 'audit.space.update',
+                            'audit.service_instance.update', 'audit.route.update'])[s.g % 6 + 1] END,
+           '{{.Prefix}}-events-actor-' || s.g, 'user', '{{.Prefix}}-events-actee-' || s.g, 'app', '', ''
+    FROM (SELECT g, end_ts - make_interval(days => num_days) + make_interval(days => num_days) * (g::double precision / num_events) AS ts
+          FROM generate_series(0, num_events - 1) AS g) s
+    ORDER BY s.g;
 END;
 $$ LANGUAGE plpgsql;

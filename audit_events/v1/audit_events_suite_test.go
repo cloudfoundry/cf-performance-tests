@@ -29,11 +29,6 @@ const (
 	// main test parameters:
 	orgs   = 4
 	spaces = 1
-
-	// extra events for the types + created_ats window test
-	timeWindowEventType = "audit.app.update"
-	timeWindowEvents    = 150000
-	timeWindowDays      = 90
 )
 
 var _ = BeforeSuite(func() {
@@ -63,10 +58,6 @@ var _ = BeforeSuite(func() {
 	// create events
 	createEventStatement := fmt.Sprintf("create_events()")
 	helpers.ExecuteStoredProcedure(ccdb, ctx, createEventStatement, testConfig)
-
-	// must run after create_events(), which truncates the events table on MySQL
-	createSpreadEventsStatement := fmt.Sprintf("create_events_spread_over_time('%s', %d, %d)", timeWindowEventType, timeWindowEvents, timeWindowDays)
-	helpers.ExecuteStoredProcedure(ccdb, ctx, createSpreadEventsStatement, testConfig)
 
 	// create one app to have a target_guid for the test
 	createApps(1)
