@@ -857,3 +857,25 @@ BEGIN
     END LOOP;
 END;
 $$ LANGUAGE plpgsql;
+
+-- ============================================================= --
+
+-- FUNC DEF:
+-- Adds events of one type with created_at spread over the last num_days.
+-- Org and space guids stay empty, so only admins see these events.
+CREATE OR REPLACE FUNCTION create_events_spread_over_time(
+    event_type TEXT,
+    num_events INTEGER,
+    num_days INTEGER
+) RETURNS void AS
+$$
+BEGIN
+    INSERT INTO events (guid, created_at, updated_at, "timestamp", "type", actor, actor_type, actee, actee_type, organization_guid, space_guid)
+    SELECT e.guid, e.ts, e.ts, e.ts, event_type,
+           '{{.Prefix}}-events-actor-' || e.guid, '{{.Prefix}}-events-actor-type-' || e.guid,
+           '{{.Prefix}}-events-actee-' || e.guid, '{{.Prefix}}-events-actee-type-' || e.guid, '', ''
+    FROM (SELECT gen_random_uuid()::text AS guid,
+                 current_timestamp - random() * make_interval(days => num_days) AS ts
+          FROM generate_series(1, num_events)) e;
+END;
+$$ LANGUAGE plpgsql;
